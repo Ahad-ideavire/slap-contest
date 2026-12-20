@@ -68,7 +68,11 @@ async function start() {
     rpc('admin_setup_open').then((open) => show('setupLink', !!open)).catch(() => {});
     return;
   }
-  if (!(await rpc('is_admin').catch(() => false))) { gate('denied'); return; }
+  if (!(await rpc('is_admin').catch(() => false))) {
+    // A login left over from an unfinished first-time setup: sign it out and offer setup again.
+    if (await rpc('admin_setup_open').catch(() => false)) { await sb.auth.signOut(); return start(); }
+    gate('denied'); return;
+  }
   show('gate', false); show('app');
   $('who').textContent = 'Signed in as ' + userName(user.email);
   route();
@@ -93,8 +97,13 @@ $('setupForm').onsubmit = async (e) => {
   if (pw !== $('sPass2').value) return err('The two passwords are different.');
   $('sGo').disabled = true;
   try {
-    const { data, error } = await sb.auth.signUp({ email: toEmail(user), password: pw });
-    if (error) throw new Error(/registered|exists/i.test(error.message) ? 'That username is taken. Pick another one.' : error.message);
+    let { data, error } = await sb.auth.signUp({ email: toEmail(user), password: pw });
+    if (error && /registered|exists/i.test(error.message)) {
+      // Same username + password as an earlier unfinished try: carry on with that login.
+      ({ data, error } = await sb.auth.signInWithPassword({ email: toEmail(user), password: pw }));
+      if (error) throw new Error('That username is taken. Pick another one.');
+    }
+    if (error) throw new Error(error.message);
     if (!data.session) throw new Error('Could not sign in with the new login.');
     const ok = await rpc('admin_claim', { p_code: code });
     if (!ok) {
