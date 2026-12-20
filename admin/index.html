@@ -3,169 +3,181 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="robots" content="noindex" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net; form-action 'none'; base-uri 'none'; object-src 'none'" />
   <title>Admin · Slap Contest</title>
   <link rel="icon" href="../favicon.png" />
-  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="admin.css" />
 </head>
 <body>
-<div class="wrap" style="max-width:1100px">
-  <nav><a class="logo" href="../">SLAP CONTEST · ADMIN</a><span id="who" class="muted"></span><a href="#" id="out" class="hidden">Sign out</a></nav>
+  <!-- ───────── sign in / first-time setup ───────── -->
+  <div id="gate" class="gate hidden">
+    <div class="gate-card">
+      <div class="brand big"><span class="brand-mark">SC</span><div><b>Slap Contest</b><small>Admin</small></div></div>
 
-  <!-- sign in -->
-  <section id="login" class="card hidden" style="max-width:420px;margin:40px auto">
-    <h2 style="margin-top:0">Admin sign-in</h2>
-    <p class="muted">Only accounts on the admin list can see anything here.</p>
-    <div style="display:grid;gap:10px">
-      <input id="email" type="email" placeholder="Email" autocomplete="username" />
-      <input id="pw" type="password" placeholder="Password" autocomplete="current-password" />
-      <button class="btn" id="go">SIGN IN</button>
-      <button class="btn ghost" id="google">Continue with Google</button>
-      <p id="loginErr" class="err"></p>
+      <form id="loginForm" autocomplete="on">
+        <h1>Sign in</h1>
+        <label>Username<input id="lUser" autocomplete="username" required /></label>
+        <label>Password<input id="lPass" type="password" autocomplete="current-password" required /></label>
+        <button class="btn primary wide" id="lGo" type="submit">Sign in</button>
+        <p class="err" id="lErr"></p>
+        <p class="muted small center hidden" id="setupLink"><a href="#" id="toSetup">First-time setup</a></p>
+      </form>
+
+      <form id="setupForm" class="hidden" autocomplete="off">
+        <h1>Create the admin login</h1>
+        <p class="muted small">This works <b>once</b>. The setup code is destroyed as soon as the login is created, and this form disappears for good.</p>
+        <label>Setup code<input id="sCode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required /></label>
+        <label>Username<input id="sUser" autocomplete="off" placeholder="letters, numbers, . _ -" required /></label>
+        <label>Password<input id="sPass" type="password" autocomplete="new-password" placeholder="at least 10 characters" required /></label>
+        <label>Password again<input id="sPass2" type="password" autocomplete="new-password" required /></label>
+        <button class="btn primary wide" id="sGo" type="submit">Create login</button>
+        <p class="err" id="sErr"></p>
+        <p class="muted small center"><a href="#" id="toLogin">Back to sign in</a></p>
+      </form>
+
+      <div id="denied" class="hidden">
+        <h1>No access</h1>
+        <p class="muted">This login is not an admin.</p>
+        <button class="btn wide" id="deniedOut">Sign out</button>
+      </div>
+      <p class="muted small center" id="cfgErr"></p>
     </div>
-  </section>
+  </div>
 
-  <section id="setup" class="card hidden"><h2 style="margin-top:0">Not connected yet</h2><p class="muted">Fill in <code>site/config.js</code> with the Supabase URL and anon key.</p></section>
-  <section id="denied" class="card hidden"><h2 style="margin-top:0">No access</h2><p class="muted">This account is not an admin. Your user ID: <code id="uid"></code><br>Add it in Supabase → SQL Editor: <code>insert into public.admins (user_id) values ('&lt;that id&gt;');</code></p></section>
+  <!-- ───────── dashboard ───────── -->
+  <div id="app" class="app hidden">
+    <aside class="side" id="side">
+      <div class="brand"><span class="brand-mark">SC</span><div><b>Slap Contest</b><small>Admin</small></div></div>
+      <nav id="nav">
+        <a href="#overview" data-page="overview"><i>◎</i>Overview</a>
+        <a href="#players" data-page="players"><i>☺</i>Players</a>
+        <a href="#revenue" data-page="revenue"><i>$</i>Revenue</a>
+        <a href="#matches" data-page="matches"><i>✋</i>Matches</a>
+        <a href="#settings" data-page="settings"><i>⚙</i>Settings</a>
+        <a href="#log" data-page="log"><i>☰</i>Activity log</a>
+      </nav>
+      <div class="side-foot">
+        <span class="muted small" id="who"></span>
+        <button class="btn ghost small" id="signOut">Sign out</button>
+      </div>
+    </aside>
 
-  <!-- dashboard -->
-  <main id="dash" class="hidden">
-    <div class="row" style="justify-content:space-between"><h2>Overview</h2><button class="btn ghost" id="refresh">Refresh</button></div>
-    <div class="grid" id="stats"></div>
+    <div class="main">
+      <header class="top">
+        <button class="btn ghost icon only-mobile" id="menu" aria-label="Menu">☰</button>
+        <h1 id="title">Overview</h1>
+        <div class="range" id="rangeBar">
+          <div class="seg" id="range">
+            <button data-r="today">Today</button><button data-r="7">7 days</button><button data-r="30" class="on">30 days</button><button data-r="90">90 days</button><button data-r="custom">Custom</button>
+          </div>
+          <span id="custom" class="hidden"><input type="date" id="from" /> – <input type="date" id="to" /></span>
+          <button class="btn ghost small" id="refresh" title="Refresh">↻ Refresh</button>
+        </div>
+      </header>
 
-    <h2>Players</h2>
-    <div class="row"><input id="q" placeholder="Search player ID (SC-…), name or email" style="max-width:420px" /><button class="btn" id="search">SEARCH</button></div>
-    <div class="card" style="overflow:auto"><table id="players"></table></div>
-    <div class="card hidden" id="player"></div>
+      <!-- overview -->
+      <section class="page" id="p-overview">
+        <div class="kpis" id="kpis"></div>
+        <div class="now card"><h3>Right now</h3><div class="now-grid" id="nowGrid"></div></div>
+        <div class="grid2">
+          <div class="card"><div class="card-h"><h3>Revenue per day</h3><span class="muted small">US$ at store base prices</span></div><div class="chart" id="cRevenue"></div></div>
+          <div class="card"><div class="card-h"><h3>Active players per day</h3></div><div class="chart" id="cActive"></div></div>
+          <div class="card"><div class="card-h"><h3>New players per day</h3></div><div class="chart" id="cNew"></div></div>
+          <div class="card"><div class="card-h"><h3>Matches per day</h3></div><div class="chart" id="cMatches"></div></div>
+        </div>
+        <div class="grid3">
+          <div class="card"><h3>Revenue by coin pack</h3><div id="bPack"></div></div>
+          <div class="card"><h3>Active players by country</h3><div id="bCountry"></div></div>
+          <div class="card"><h3>Active players by phone</h3><div id="bPlatform"></div></div>
+        </div>
+      </section>
 
-    <h2>Latest purchases</h2>
-    <div class="card" style="overflow:auto"><table id="purchases"></table></div>
+      <!-- players -->
+      <section class="page hidden" id="p-players">
+        <div class="filters card">
+          <input id="fq" placeholder="Search name, email or player ID (SC-…)" class="grow" />
+          <select id="fStatus"><option value="all">All statuses</option><option value="active">Active</option><option value="frozen">Frozen</option></select>
+          <select id="fKind"><option value="all">All accounts</option><option value="registered">Signed up</option><option value="guest">Guests</option><option value="buyers">Paying players</option></select>
+          <select id="fPlatform"><option value="all">All phones</option><option value="android">Android</option><option value="ios">iPhone</option><option value="web">Web</option></select>
+          <select id="fActive"><option value="">Active any time</option><option value="1">Active today</option><option value="7">Active 7 days</option><option value="30">Active 30 days</option></select>
+          <select id="fSort"><option value="last_seen">Sort: last active</option><option value="created">Sort: newest</option><option value="spent">Sort: most spent</option><option value="coins">Sort: most coins</option><option value="level">Sort: highest level</option><option value="name">Sort: name</option></select>
+          <button class="btn ghost small" id="pCsv">Download CSV</button>
+        </div>
+        <div class="card flush"><div class="table-wrap"><table id="tPlayers"></table></div><div class="pager" id="pPager"></div></div>
+      </section>
 
-    <h2>Latest matches</h2>
-    <div class="card" style="overflow:auto"><table id="matches"></table></div>
+      <!-- revenue -->
+      <section class="page hidden" id="p-revenue">
+        <div class="kpis" id="rKpis"></div>
+        <div class="card"><div class="card-h"><h3>Revenue per day</h3><span class="muted small">US$ at store base prices</span></div><div class="chart" id="cRevenue2"></div></div>
+        <div class="filters card">
+          <input id="rq" placeholder="Search player, email or order ID" class="grow" />
+          <select id="rPack"><option value="all">All packs</option></select>
+          <label class="check"><input type="checkbox" id="rTest" /> Include test purchases</label>
+          <button class="btn ghost small" id="rCsv">Download CSV</button>
+        </div>
+        <div class="card flush"><div class="table-wrap"><table id="tPurchases"></table></div><div class="pager" id="rPager"></div></div>
+      </section>
 
-    <h2>Events (last 7 days)</h2>
-    <div class="card" style="overflow:auto"><table id="events"></table></div>
+      <!-- matches -->
+      <section class="page hidden" id="p-matches">
+        <div class="kpis" id="mKpis"></div>
+        <div class="filters card">
+          <select id="mStatus"><option value="all">All matches</option><option value="active">Live now</option><option value="finished">Finished</option></select>
+        </div>
+        <div class="card flush"><div class="table-wrap"><table id="tMatches"></table></div><div class="pager" id="mPager"></div></div>
+      </section>
 
-    <h2>App settings</h2>
-    <div class="card" style="display:grid;gap:10px">
-      <b>Announcement</b> <span class="muted">Shown once to every player when they open the app. Change the text to show it again.</span>
-      <input id="annTitle" placeholder="Title (e.g. NEW FIGHTER!)" />
-      <textarea id="annText" rows="3" placeholder="Message (empty = no announcement)"></textarea>
-      <b>Maintenance</b>
-      <label class="row"><input id="maint" type="checkbox" style="width:auto" /> Pause online matches</label>
-      <b>Oldest app version allowed</b> <span class="muted">Older apps are asked to update.</span>
-      <div class="row"><input id="minAndroid" placeholder="Android, e.g. 1.0.0" style="max-width:200px" /><input id="minIos" placeholder="iOS, e.g. 1.0.0" style="max-width:200px" /></div>
-      <div class="row"><button class="btn" id="saveSettings">SAVE SETTINGS</button><span id="saved" class="muted"></span></div>
+      <!-- settings -->
+      <section class="page hidden" id="p-settings">
+        <div class="grid2">
+          <div class="card form">
+            <h3>Announcement</h3>
+            <p class="muted small">Shown once to every player when they open the app. Change the text to show it again; empty = none.</p>
+            <label>Title<input id="annTitle" placeholder="e.g. NEW FIGHTER!" /></label>
+            <label>Message<textarea id="annText" rows="4"></textarea></label>
+          </div>
+          <div class="card form">
+            <h3>Online play</h3>
+            <label class="check"><input type="checkbox" id="maint" /> Pause online matches (maintenance)</label>
+            <label class="check"><input type="checkbox" id="bots" /> Fill empty matches with computer players</label>
+            <label>Seconds before a computer player joins<input id="botWait" type="number" min="0" max="120" /></label>
+          </div>
+          <div class="card form">
+            <h3>App versions</h3>
+            <p class="muted small">Older apps are asked to update before they can play.</p>
+            <label>Oldest Android version allowed<input id="minAndroid" placeholder="1.0.0" /></label>
+            <label>Oldest iPhone version allowed<input id="minIos" placeholder="1.0.0" /></label>
+          </div>
+          <div class="card form">
+            <h3>Frozen accounts</h3>
+            <p class="muted small">Frozen players see a full-screen “Your account is frozen” message with this contact.</p>
+            <label>Support email<input id="supportEmail" type="email" /></label>
+          </div>
+        </div>
+        <div class="row end"><span class="muted small" id="saved"></span><button class="btn primary" id="saveSettings">Save settings</button></div>
+      </section>
+
+      <!-- log -->
+      <section class="page hidden" id="p-log">
+        <div class="card flush"><div class="table-wrap"><table id="tLog"></table></div></div>
+      </section>
     </div>
-  </main>
-</div>
+  </div>
 
-<script src="../config.js"></script>
-<script type="module">
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+  <!-- player drawer -->
+  <div class="scrim hidden" id="scrim"></div>
+  <aside class="drawer hidden" id="drawer" aria-label="Player"></aside>
 
-const C = window.SC_CONFIG;
-const $ = (id) => document.getElementById(id);
-const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const when = (t) => (t ? new Date(t).toLocaleString() : '');
-const num = (n) => Number(n ?? 0).toLocaleString();
-let loadedAnn = {};
+  <!-- dialog -->
+  <div class="modal hidden" id="modal"><div class="modal-card" id="modalCard"></div></div>
 
-if (!/^https?:\/\//.test(C.supabaseUrl) || !C.supabaseAnonKey) {
-  show('setup');
-  throw new Error('site/config.js is not filled in');
-}
-const sb = createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
-const rpc = async (fn, args) => {
-  const { data, error } = await sb.rpc(fn, args);
-  if (error) throw new Error(error.message);
-  return data;
-};
-const table = (el, cols, rows) => {
-  $(el).innerHTML = `<tr>${cols.map((c) => `<th>${esc(c[0])}</th>`).join('')}</tr>` +
-    (rows.length ? rows.map((r) => `<tr>${cols.map((c) => `<td>${c[1](r)}</td>`).join('')}</tr>`).join('') : `<tr><td class="muted">Nothing yet</td></tr>`);
-};
+  <div class="tip hidden" id="tip"></div>
+  <div class="toast hidden" id="toast"></div>
 
-async function start() {
-  const { data } = await sb.auth.getSession();
-  const user = data.session?.user;
-  show('login', !user); show('out', !!user); show('dash', false); show('denied', false);
-  $('who').textContent = user?.email ?? '';
-  if (!user) return;
-  if (!(await rpc('is_admin'))) { $('uid').textContent = user.id; show('denied'); return; }
-  show('dash');
-  load();
-}
-
-async function load() {
-  const o = await rpc('admin_overview');
-  const stats = [
-    ['Players', o.players], ['New today', o.new_today], ['Online now', o.active_now], ['Active today', o.active_today], ['Active 7 days', o.active_7d],
-    ['Matches live', o.matches_live], ['Matches today', o.matches_today], ['Purchases today', o.purchases_today],
-    ['Revenue today $', o.revenue_usd_today], ['Revenue 30 days $', o.revenue_usd_30d], ['Revenue total $', o.revenue_usd_total], ['Banned', o.banned],
-  ];
-  $('stats').innerHTML = stats.map(([k, v]) => `<div class="stat"><b>${esc(num(v))}</b><span>${esc(k)}</span></div>`).join('');
-  const s = o.settings ?? {};
-  loadedAnn = s.announcement ?? {};
-  $('annTitle').value = s.announcement?.title ?? ''; $('annText').value = s.announcement?.text ?? '';
-  $('maint').checked = !!s.maintenance?.online;
-  $('minAndroid').value = s.min_version?.android ?? ''; $('minIos').value = s.min_version?.ios ?? '';
-  search();
-  table('purchases', [['When', (r) => when(r.created_at)], ['Player', (r) => esc(r.guest_id ?? '(deleted)')], ['Pack', (r) => esc(r.product_id)],
-    ['Coins', (r) => num(r.coins)], ['USD', (r) => esc(r.usd)], ['Order', (r) => esc(r.order_id)], ['Test', (r) => (r.test ? 'yes' : '')]], await rpc('admin_purchases', { p_limit: 30 }));
-  table('matches', [['When', (r) => when(r.created_at)], ['P1', (r) => esc(r.p1_name)], ['P2', (r) => esc(r.p2_name) + (r.p2_is_bot ? ' 🤖' : '')],
-    ['Stake', (r) => num(r.fee)], ['Status', (r) => esc(r.status)], ['Result', (r) => esc(r.outcome ?? '') + (r.ko ? ' KO' : '')]], await rpc('admin_matches', { p_limit: 30 }));
-  table('events', [['Day', (r) => esc(r.day)], ['Event', (r) => esc(r.name)], ['Count', (r) => num(r.events)], ['Players', (r) => num(r.players)]], await rpc('admin_event_counts', { p_days: 7 }));
-}
-
-async function search() {
-  const rows = await rpc('admin_players', { p_q: $('q').value, p_limit: 50 });
-  table('players', [['ID', (r) => `<a href="#" data-p="${esc(r.guest_id)}">${esc(r.guest_id)}</a>`], ['Name', (r) => esc(r.name)], ['Email', (r) => esc(r.email ?? (r.is_guest ? 'guest' : ''))],
-    ['Lv', (r) => r.level], ['Coins', (r) => num(r.coins)], ['W/L', (r) => `${r.wins}/${r.losses}`], ['Last seen', (r) => when(r.last_seen)], ['App', (r) => esc((r.platform ?? '') + ' ' + (r.app_version ?? ''))],
-    ['', (r) => (r.banned ? '<span class="err">BANNED</span>' : '')]], rows);
-}
-
-async function openPlayer(gid) {
-  const d = await rpc('admin_player', { p_guest_id: gid });
-  const p = d.profile;
-  $('player').innerHTML = `<div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(p.name)} · ${esc(p.guest_id)}</h3><a href="#" id="closeP">close</a></div>
-    <p class="muted">${esc(d.email ?? 'guest')} · joined ${when(p.created_at)} · coins ${num(p.coins)} · xp ${num(p.xp)} · PvP trophies ${num(p.pvp_trophies)}${p.banned_at ? ` · <span class="err">banned: ${esc(p.ban_reason ?? '')}</span>` : ''}</p>
-    <div class="row"><input id="amt" type="number" placeholder="Coins (+ give / − take)" style="max-width:220px" /><input id="why" placeholder="Reason" style="max-width:260px" /><button class="btn" id="grant">GIVE COINS</button>
-    <button class="btn ${p.banned_at ? 'ghost' : 'red'}" id="ban">${p.banned_at ? 'UNBAN' : 'BAN'}</button></div>
-    <p class="muted">Purchases: ${d.purchases.length} · Matches shown: ${d.matches.length} · Recent events: ${d.events.slice(0, 12).map((e) => esc(e.name)).join(', ')}</p>`;
-  show('player');
-  $('closeP').onclick = (e) => { e.preventDefault(); show('player', false); };
-  $('grant').onclick = async () => { await rpc('admin_grant_coins', { p_guest_id: gid, p_amount: Number($('amt').value), p_reason: $('why').value }); openPlayer(gid); };
-  $('ban').onclick = async () => {
-    const reason = p.banned_at ? null : prompt('Reason for the ban?');
-    if (!p.banned_at && reason === null) return;
-    await rpc('admin_set_ban', { p_guest_id: gid, p_banned: !p.banned_at, p_reason: reason }); openPlayer(gid); search();
-  };
-}
-
-$('go').onclick = async () => {
-  $('loginErr').textContent = '';
-  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pw').value });
-  if (error) $('loginErr').textContent = error.message; else start();
-};
-$('google').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
-$('out').onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(); start(); };
-$('refresh').onclick = () => load();
-$('search').onclick = () => search();
-$('q').onkeydown = (e) => e.key === 'Enter' && search();
-$('players').onclick = (e) => { const a = e.target.closest('[data-p]'); if (a) { e.preventDefault(); openPlayer(a.dataset.p); } };
-$('saveSettings').onclick = async () => {
-  const text = $('annText').value.trim();
-  await rpc('admin_set_setting', { p_key: 'announcement', p_value: { id: !text ? '' : text === loadedAnn.text ? loadedAnn.id || String(Date.now()) : String(Date.now()), title: $('annTitle').value.trim(), text } });
-  await rpc('admin_set_setting', { p_key: 'maintenance', p_value: { online: $('maint').checked, text: '' } });
-  await rpc('admin_set_setting', { p_key: 'min_version', p_value: { android: $('minAndroid').value.trim() || '1.0.0', ios: $('minIos').value.trim() || '1.0.0' } });
-  $('saved').textContent = 'Saved ' + new Date().toLocaleTimeString();
-};
-window.addEventListener('error', (e) => alert(e.message));
-window.addEventListener('unhandledrejection', (e) => alert(e.reason?.message ?? e.reason));
-start();
-</script>
+  <script src="../config.js"></script>
+  <script type="module" src="admin.js"></script>
 </body>
 </html>
